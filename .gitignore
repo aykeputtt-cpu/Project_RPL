@@ -1,0 +1,17 @@
+
+# Konfigurasi database pribadi
+backend/config/database.php
+
+# Foto pengaduan pengguna
+backend/uploads/*
+
+# Kecuali file aturan folder uploads
+!backend/uploads/.htaccess
+
+# File sementara
+*.log
+*.tmp
+*.bak
+
+# Folder editor
+.vscode/
