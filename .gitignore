@@ -15,3 +15,6 @@ backend/uploads/*
 
 # Folder editor
 .vscode/
+
+# Konfigurasi SMTP pribadi (jangan unggah ke GitHub)
+backend/config/mail.php

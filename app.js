@@ -1,3 +1,11 @@
+// Gaya halaman login/daftar ada di login.css; dimuat otomatis agar style.css tidak perlu diubah.
+(function loadLoginStyles() {
+    if (document.querySelector('link[href^="login.css"]')) return;
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = 'login.css?v=20261218';
+    document.head.appendChild(link);
+})();
 const KEY = 'unsulbar_pengaduan_v1';
 const seed = {
    users: [
@@ -28,7 +36,7 @@ function landing() {
     <img src="logo-unsulbar.jpg" alt="Logo Universitas Sulawesi Barat">
     <span><strong>UNSULBAR</strong><small>Sistem Pengaduan Fasilitas Kampus</small></span>
    </a>
-   <nav class="landing-links"><a href="#tentang">Tentang</a><a href="#alur">Alur Pengaduan</a><button class="btn nav-login" id="openLogin">Masuk Aplikasi <span>→</span></button></nav>
+   <nav class="landing-links"><a href="#tentang">Tentang</a><a href="#alur">Alur Pengaduan</a><a href="#" id="openRegister">Daftar</a><button class="btn nav-login" id="openLogin">Masuk Aplikasi <span>→</span></button></nav>
   </header>
   <main>
    <section class="hero">
@@ -64,89 +72,183 @@ function landing() {
 }
 
 
+let authMode = 'login', authNotice = '', authPrefillEmail = '';
+
+function authMessage(el, text, type) {
+    const p = document.createElement('p');
+    p.className = type === 'ok' ? 'auth-msg auth-ok' : 'auth-msg auth-error';
+    p.setAttribute('role', type === 'ok' ? 'status' : 'alert');
+    p.textContent = text;
+    el.replaceChildren(p);
+}
+
 function login() {
+    const isRegister = authMode === 'register';
+    const loginFields = `
+                <label>Login sebagai</label>
+                <select name="role" required>
+                    <option value="">Pilih peran pengguna</option>
+                    <option value="mahasiswa" ${authPrefillEmail ? 'selected' : ''}>Mahasiswa</option>
+                    <option value="petugas">Petugas</option>
+                    <option value="admin">Admin</option>
+                </select>
+
+                <label>Email aktif</label>
+                <input name="email" type="email" autocomplete="username" required placeholder="nama@email.com" value="${esc(authPrefillEmail)}">
+
+                <label>Kata sandi</label>
+                <input name="password" type="password" autocomplete="current-password" required placeholder="Masukkan kata sandi">
+
+                <button class="btn full">Masuk</button>`;
+    const registerFields = `
+                <label>Nama lengkap</label>
+                <input name="nama" type="text" autocomplete="name" required minlength="3" maxlength="100" placeholder="Nama sesuai identitas">
+
+                <label>Email aktif</label>
+                <input name="email" type="email" autocomplete="email" required placeholder="nama@email.com">
+
+                <label>Kata sandi</label>
+                <input name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="72" placeholder="Minimal 8 karakter, huruf dan angka">
+
+                <label>Ulangi kata sandi</label>
+                <input name="password_confirm" type="password" autocomplete="new-password" required minlength="8" maxlength="72" placeholder="Ketik ulang kata sandi">
+
+                <p class="hint auth-role-note">Akun baru terdaftar sebagai <b>Mahasiswa</b>. Akun petugas dan admin dibuat oleh administrator.</p>
+
+                <button class="btn full">Daftar</button>`;
+
     document.getElementById('app').innerHTML = `
     <div class="login-page">
         <div class="login-wrap">
-            <img class="login-logo" src="logo-unsulbar.jpg">
+            <img class="login-logo" src="logo-unsulbar.jpg" alt="Logo Universitas Sulawesi Barat">
             <h1>Universitas Sulawesi Barat</h1>
             <p>Sistem Pengaduan Fasilitas Kampus</p>
 
-            <form class="login-card" id="loginForm">
-                <h2>Masuk</h2>
-                <p class="hint">Masuk menggunakan akun yang telah terdaftar.</p>
+            <div class="auth-tabs" role="tablist" aria-label="Pilih masuk atau daftar">
+                <button type="button" role="tab" class="auth-tab ${isRegister ? '' : 'active'}" data-auth="login" aria-selected="${!isRegister}">Masuk</button>
+                <button type="button" role="tab" class="auth-tab ${isRegister ? 'active' : ''}" data-auth="register" aria-selected="${isRegister}">Daftar</button>
+            </div>
 
-                <label>Username</label>
-                <input name="username" required placeholder="Masukkan username">
-
-                <label>Kata sandi</label>
-                <input name="password" type="password" required placeholder="Masukkan kata sandi">
-
-                <button class="btn full">Masuk</button>
+            <form class="login-card" id="${isRegister ? 'registerForm' : 'loginForm'}" novalidate>
+                <h2>${isRegister ? 'Buat akun baru' : 'Masuk'}</h2>
+                <p class="hint">${isRegister ? 'Daftar untuk mengirim dan memantau pengaduan Anda.' : 'Masuk menggunakan akun yang telah terdaftar.'}</p>
+                <div id="authNotice"></div>
+                ${isRegister ? registerFields : loginFields}
                 <div id="loginError"></div>
+                <p class="auth-switch">${isRegister
+                    ? 'Sudah punya akun? <button type="button" class="link-btn" data-auth="login">Masuk</button>'
+                    : 'Belum punya akun? <button type="button" class="link-btn" data-auth="register">Daftar sekarang</button>'}</p>
             </form>
 
-            <p class="footer-note" style="color:white">Majene, Sulawesi Barat</p>
+            <p class="footer-note">Majene, Sulawesi Barat</p>
             <button class="landing-back" id="backLanding">
                 ← Kembali ke halaman beranda
             </button>
         </div>
     </div>`;
 
+    document.querySelectorAll('[data-auth]').forEach(b => {
+        b.onclick = () => { authMode = b.dataset.auth; authNotice = ''; authPrefillEmail = ''; login(); };
+    });
+    if (authNotice) {
+        authMessage(document.getElementById('authNotice'), authNotice, 'ok');
+        authNotice = '';
+    }
+
+    const loginError = document.getElementById('loginError');
+
+    if (isRegister) {
+        document.getElementById('registerForm').onsubmit = async e => {
+            e.preventDefault();
+            const form = new FormData(e.target);
+            const nama = String(form.get('nama') || '').trim();
+            const email = String(form.get('email') || '').trim().toLowerCase();
+            const password = String(form.get('password') || '');
+            const password_confirm = String(form.get('password_confirm') || '');
+            const submitButton = e.target.querySelector('button.full');
+
+            loginError.textContent = '';
+            if (nama.length < 3) return authMessage(loginError, 'Nama lengkap minimal 3 karakter.', 'error');
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return authMessage(loginError, 'Masukkan alamat email yang valid.', 'error');
+            if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) return authMessage(loginError, 'Kata sandi minimal 8 karakter dan mengandung huruf serta angka.', 'error');
+            if (password !== password_confirm) return authMessage(loginError, 'Konfirmasi kata sandi tidak sama.', 'error');
+
+            submitButton.disabled = true;
+            submitButton.textContent = 'Mendaftarkan...';
+            try {
+                const response = await fetch('backend/api/register.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({ nama, email, password, password_confirm })
+                });
+                const result = await response.json();
+                if (!response.ok || !result.success) {
+                    authMessage(loginError, result.message || 'Pendaftaran gagal. Silakan coba kembali.', 'error');
+                    return;
+                }
+                authMode = 'login';
+                authPrefillEmail = email;
+                authNotice = result.message || 'Pendaftaran berhasil. Silakan masuk.';
+                login();
+            } catch (error) {
+                authMessage(loginError, 'Tidak dapat terhubung ke server. Periksa Apache, MySQL, dan file API pendaftaran.', 'error');
+                console.error('Register error:', error);
+            } finally {
+                const btn = document.querySelector('#registerForm button.full');
+                if (btn) { btn.disabled = false; btn.textContent = 'Daftar'; }
+            }
+        };
+        return;
+    }
+
     document.getElementById('loginForm').onsubmit = async e => {
         e.preventDefault();
 
         const form = new FormData(e.target);
-        const username = String(form.get('username') || '').trim();
+        const email = String(form.get('email') || '').trim().toLowerCase();
+        const role = String(form.get('role') || '').trim();
         const password = String(form.get('password') || '');
-        const loginError = document.getElementById('loginError');
-        const submitButton = e.target.querySelector('button[type="submit"], button:not([type])');
+        const submitButton = e.target.querySelector('button.full');
 
         loginError.textContent = '';
-        if (submitButton) {
-            submitButton.disabled = true;
-            submitButton.textContent = 'Memeriksa...';
+        if (!role || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !password) {
+            return authMessage(loginError, 'Pilih peran, masukkan email yang valid, dan isi kata sandi.', 'error');
         }
+
+        submitButton.disabled = true;
+        submitButton.textContent = 'Memeriksa...';
 
         try {
             const response = await fetch('backend/api/login.php', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 credentials: 'same-origin',
-                body: JSON.stringify({ username, password })
+                body: JSON.stringify({ email, role, password })
             });
             const result = await response.json();
 
             if (!response.ok || !result.success) {
-                const message = document.createElement('p');
-                message.style.color = '#b00020';
-                message.style.fontSize = '13px';
-                message.textContent = result.message || 'Login gagal. Silakan coba kembali.';
-                loginError.replaceChildren(message);
+                authMessage(loginError, result.message || 'Login gagal. Silakan coba kembali.', 'error');
                 return;
             }
 
             user = {
                 id: Number(result.user.id),
                 name: result.user.nama,
-                username: result.user.username,
+                username: result.user.email,
+                email: result.user.email,
                 role: result.user.role
             };
             page = 'dashboard';
             await refreshData();
             render();
         } catch (error) {
-            const message = document.createElement('p');
-            message.style.color = '#b00020';
-            message.style.fontSize = '13px';
-            message.textContent = 'Tidak dapat terhubung ke server. Periksa Apache, MySQL, dan file API login.';
-            loginError.replaceChildren(message);
+            authMessage(loginError, 'Tidak dapat terhubung ke server. Periksa Apache, MySQL, dan file API login.', 'error');
             console.error('Login error:', error);
         } finally {
-            if (submitButton && document.getElementById('loginForm')) {
-                submitButton.disabled = false;
-                submitButton.textContent = 'Masuk';
-            }
+            const btn = document.querySelector('#loginForm button.full');
+            if (btn) { btn.disabled = false; btn.textContent = 'Masuk'; }
         }
     };
 }
@@ -233,8 +335,8 @@ function adminComplaints() { return `<div class="top"><div><h1>Kelola pengaduan<
 function adminDetail() { let c = db.complaints.find(x => x.id === selectedId); if (!c) return '<p>Pengaduan tidak ditemukan.</p>'; return `<div class="top"><div><h1>${esc(c.code)} · ${esc(c.title)}</h1><p class="subtitle">Pelapor: ${esc(c.reporter)} · ${date(c.createdAt)}</p></div>${badge(c.status)}</div><div class="detail-grid"><div><section class="card">${info('Kategori', c.category)}${info('Lokasi', c.location)}${info('Uraian masalah', c.description)}${c.photo ? `<img src="${c.photo}" style="max-width:100%;border-radius:9px">` : ''}</section><form class="card" id="statusForm"><h3>Perbarui status pengaduan</h3><label>Status baru</label><select name="status">${['Baru', 'Diproses', 'Ditindaklanjuti', 'Selesai'].map(s => `<option ${s === c.status ? 'selected' : ''}>${s}</option>`).join('')}</select><label>Catatan tindak lanjut *</label><textarea name="note" required placeholder="Tuliskan tindakan yang dilakukan atau rencana tindak lanjut"></textarea><div class="actions"><button class="btn">Simpan perubahan</button><button type="button" class="btn secondary" id="back">Kembali</button></div></form></div><section class="card"><h3>Riwayat tindak lanjut</h3>${timeline(c.id)}</section></div>` }
 function adminUpdates() { let ups = db.updates.slice().reverse(); return `<div class="top"><div><h1>Riwayat tindak lanjut</h1><p class="subtitle">Catatan perubahan status seluruh pengaduan.</p></div></div><section class="card">${ups.length ? `<div class="table-wrap"><table><tr><th>No. laporan</th><th>Status</th><th>Catatan</th><th>Petugas</th><th>Waktu</th></tr>${ups.map(u => { let c = db.complaints.find(c => c.id === u.complaintId); return `<tr><td>${esc(c?.code || '-')}</td><td>${badge(u.status)}</td><td>${esc(u.note)}</td><td>${esc(u.by)}</td><td>${date(u.at)}</td></tr>` }).join('')}</table></div>` : '<p class="empty">Belum ada tindak lanjut.</p>'}</section>` }
 function adminCategories() { return `<div class="top"><div><h1>Kategori fasilitas</h1><p class="subtitle">Kelola pilihan kategori pada formulir pengaduan.</p></div></div><form class="card" id="categoryForm"><label>Tambah kategori baru</label><div class="actions"><input name="category" required placeholder="Nama kategori" style="max-width:350px"><button class="btn">Tambah</button></div></form><section class="card"><h3>Daftar kategori</h3>${db.categories.map((c, i) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)"><span>${esc(c)}</span><button class="btn danger small" data-remove-category="${i}">Hapus</button></div>`).join('')}</section>` }
-function adminUsers() { return `<div class="top"><div><h1>Data pengguna</h1><p class="subtitle">Daftar akun yang terdaftar pada sistem.</p></div></div><section class="card"><div class="table-wrap"><table><tr><th>Nama</th><th>Username</th><th>Peran</th></tr>${db.users.map(u => `<tr><td>${esc(u.name)}</td><td>${esc(u.username)}</td><td>${esc(u.role)}</td></tr>`).join('')}</table></div></section>` }
-document.addEventListener('click', e => { if (e.target.closest('#openLogin,#startReport,#ctaLogin')) { publicPage = 'login'; render(); return } if (e.target.closest('#backLanding')) { publicPage = 'landing'; render(); return } if (e.target.id === 'goComplaints') { page = 'complaints'; render(); return } let d = e.target.closest('[data-detail]'); if (d) { selectedId = Number(d.dataset.detail); page = 'show'; render() } let a = e.target.closest('[data-admin-detail]'); if (a) { selectedId = Number(a.dataset.adminDetail); page = 'detail'; render() } if (e.target.id === 'newComplaint') { page = 'create'; render() } if (e.target.id === 'cancel') { page = 'dashboard'; render() } if (e.target.id === 'back') { page = user.role === 'mahasiswa' ? 'history' : 'complaints'; render() } let rm = e.target.closest('[data-remove-category]'); if (rm) { let i = Number(rm.dataset.removeCategory); if (confirm('Hapus kategori ini?')) { apiRequest('backend/api/categories.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'delete',category:db.categories[i]})}).then(async()=>{await refreshData();render()}).catch(err=>alert(err.message)); } } });
+function adminUsers() { return `<div class="top"><div><h1>Data pengguna</h1><p class="subtitle">Daftar akun yang terdaftar pada sistem.</p></div></div><section class="card"><div class="table-wrap"><table><tr><th>Nama</th><th>Email</th><th>Peran</th></tr>${db.users.map(u => `<tr><td>${esc(u.name)}</td><td>${esc(u.email || '-')}</td><td>${esc(u.role)}</td></tr>`).join('')}</table></div></section>` }
+document.addEventListener('click', e => { if (e.target.closest('#openRegister')) { e.preventDefault(); authMode = 'register'; authNotice = ''; authPrefillEmail = ''; publicPage = 'login'; render(); return } if (e.target.closest('#openLogin,#startReport,#ctaLogin')) { authMode = 'login'; publicPage = 'login'; render(); return } if (e.target.closest('#backLanding')) { publicPage = 'landing'; render(); return } if (e.target.id === 'goComplaints') { page = 'complaints'; render(); return } let d = e.target.closest('[data-detail]'); if (d) { selectedId = Number(d.dataset.detail); page = 'show'; render() } let a = e.target.closest('[data-admin-detail]'); if (a) { selectedId = Number(a.dataset.adminDetail); page = 'detail'; render() } if (e.target.id === 'newComplaint') { page = 'create'; render() } if (e.target.id === 'cancel') { page = 'dashboard'; render() } if (e.target.id === 'back') { page = user.role === 'mahasiswa' ? 'history' : 'complaints'; render() } let rm = e.target.closest('[data-remove-category]'); if (rm) { let i = Number(rm.dataset.removeCategory); if (confirm('Hapus kategori ini?')) { apiRequest('backend/api/categories.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'delete',category:db.categories[i]})}).then(async()=>{await refreshData();render()}).catch(err=>alert(err.message)); } } });
 document.addEventListener('submit', async e => {
    if (e.target.id === 'complaintForm') {
       e.preventDefault(); const form=e.target; const button=form.querySelector('button[type=submit],button:not([type])');
@@ -269,7 +371,8 @@ async function initializeApp() {
             user = {
                 id: Number(result.user.id),
                 name: result.user.nama,
-                username: result.user.username,
+                username: result.user.email,
+                email: result.user.email,
                 role: result.user.role
             };
             await refreshData();

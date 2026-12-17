@@ -17,5 +17,5 @@ $uSql="SELECT cu.id,cu.complaint_id,cu.status,cu.keterangan,cu.created_at,us.nam
 if($role==='mahasiswa'){ $uSql.=' JOIN complaints c ON c.id=cu.complaint_id WHERE c.user_id=?'; $us=$pdo->prepare($uSql.' ORDER BY cu.created_at ASC'); $us->execute([$uid]); }
 else { $us=$pdo->query($uSql.' ORDER BY cu.created_at ASC'); }
 $updates=[]; foreach($us->fetchAll(PDO::FETCH_ASSOC) as $r){$updates[]=['id'=>(int)$r['id'],'complaintId'=>(int)$r['complaint_id'],'status'=>$map[$r['status']]??'Baru','note'=>$r['keterangan'],'by'=>$r['nama'],'at'=>date('c',strtotime($r['created_at']))];}
-$users=[]; if($role==='admin'){ $users=$pdo->query('SELECT id,nama,username,role FROM users ORDER BY nama')->fetchAll(PDO::FETCH_ASSOC); $users=array_map(fn($u)=>['id'=>(int)$u['id'],'name'=>$u['nama'],'username'=>$u['username'],'role'=>$u['role']],$users); }
+$users=[]; if($role==='admin'){ $users=$pdo->query('SELECT id,nama,email,role FROM users ORDER BY nama')->fetchAll(PDO::FETCH_ASSOC); $users=array_map(fn($u)=>['id'=>(int)$u['id'],'name'=>$u['nama'],'email'=>$u['email'],'role'=>$u['role']],$users); }
 echo json_encode(['success'=>true,'categories'=>array_column($cats,'nama_kategori'),'complaints'=>$complaints,'updates'=>$updates,'users'=>$users]);

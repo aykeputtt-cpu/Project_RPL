@@ -13,7 +13,8 @@ echo json_encode([
     "user" => [
         "id" => (int) $_SESSION["user_id"],
         "nama" => $_SESSION["nama"] ?? "",
-        "username" => $_SESSION["username"] ?? "",
+        "username" => $_SESSION["email"] ?? $_SESSION["username"] ?? "",
+        "email" => $_SESSION["email"] ?? $_SESSION["username"] ?? "",
         "role" => $_SESSION["role"] ?? ""
     ]
 ]);
